@@ -2,7 +2,9 @@
 
 Beispiele (aus dem Projektordner):
   python -m scripts.run_klassifikation --dataset breast_cancer
+  python -m scripts.run_klassifikation --dataset openml --target diabetes --positive tested_positive --name pima --seeds 3
   python -m scripts.run_klassifikation --dataset csv --path data/raw/leber.csv --target Diagnose --name leber
+  Abgestimmte Baselines (ohne TabPFN): zusätzlich --tuned
 """
 import argparse
 import pandas as pd
@@ -13,14 +15,21 @@ ap.add_argument("--dataset", default="breast_cancer", choices=["breast_cancer", 
 ap.add_argument("--path"); ap.add_argument("--target"); ap.add_argument("--name", default=None)
 ap.add_argument("--sep", default=","); ap.add_argument("--decimal", default="."); ap.add_argument("--encoding", default="utf-8")
 ap.add_argument("--seeds", type=int, default=config.N_SEEDS)
+ap.add_argument("--positive", default=None)
+ap.add_argument("--tuned", action="store_true", help="nur abgestimmte RF/XGBoost (Ergebnisordner NAME_tuned)")
 a = ap.parse_args()
 
 if a.dataset == "breast_cancer":
     X, y = dl.load_breast_cancer_wdbc(); name = a.name or "breast_cancer"
 elif a.dataset == "openml":
-    X, y = dl.load_openml_classification(a.target); name = a.name or a.target
+    X, y = dl.load_openml_classification(a.target, a.positive); name = a.name or a.target
 else:
-    X, y = dl.load_csv_classification(a.path, a.target, a.sep, a.decimal, a.encoding); name = a.name or "csv"
+    X, y = dl.load_csv_classification(a.path, a.target, a.sep, a.decimal, a.encoding, a.positive)
+    name = a.name or "csv"
+
+if a.tuned:
+    from src import models as _models
+    _models.set_mode("tuned"); name += "_tuned"
 
 out = config.RESULTS / name; out.mkdir(parents=True, exist_ok=True)
 print(dl.describe(X, y, name), f"Positivanteil={y.mean():.2f}")
